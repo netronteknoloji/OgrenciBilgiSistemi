@@ -134,6 +134,14 @@
                         <i class="bi bi-arrow-repeat"></i> Cihazla Eşitle
                     </button>
                 </form>
+                <form method="post" asp-action="SonrakiAyaAktar" asp-controller="Yemekhane" class="d-inline"
+                      onsubmit="return confirm('@Model.AyAdi ayında yemek hakkı olanlar sonraki aya aktarılsın mı?');">
+                    @Html.AntiForgeryToken()
+                    @{ FiltreAlanlari(null); }
+                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-arrow-right-circle"></i> Sonraki Aya Aktar
+                    </button>
+                </form>
                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#excelYukleModal">
                     <i class="bi bi-file-earmark-excel"></i> Excel'den Yükle
                 </button>
@@ -218,14 +226,14 @@
                                             @{ FiltreAlanlari(!s.HakVar); }
                                             @if (s.HakVar)
                                             {
-                                                <button type="submit" class="btn btn-outline-secondary btn-sm">
-                                                    <i class="bi bi-x-circle"></i> Kapat
+                                                <button type="submit" class="btn btn-success btn-sm" title="Tıklayınca kapatılır">
+                                                    <i class="bi bi-check2-circle"></i> Yemek hakkı var
                                                 </button>
                                             }
                                             else
                                             {
-                                                <button type="submit" class="btn btn-outline-success btn-sm">
-                                                    <i class="bi bi-check2-circle"></i> Aç
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Tıklayınca açılır">
+                                                    <i class="bi bi-x-circle"></i> Yemek hakkı yok
                                                 </button>
                                             }
                                         </form>

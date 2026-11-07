@@ -132,6 +132,34 @@ namespace OgrenciBilgiSistemi.Controllers
             });
         }
 
+        // Seçilen ayda hakkı olanların hakkını bir sonraki aya aktarır; sonraki ayın listesine dönülür
+        [HttpPost("SonrakiAyaAktar")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SonrakiAyaAktar(
+            int yil,
+            int ay,
+            string? query,
+            int? birimId,
+            YemekHakkiFiltresi durum = YemekHakkiFiltresi.Hepsi,
+            bool includePasif = false,
+            CancellationToken ct = default)
+        {
+            if (ay < 1 || ay > 12 || yil < 2000 || yil > 2100)
+                return BadRequest();
+
+            var hedef = new DateTime(yil, ay, 1).AddMonths(1);
+            var (kaynak, acilan) = await _svc.SonrakiAyaAktarAsync(yil, ay, ct);
+
+            if (kaynak == 0)
+            {
+                TempData["Hata"] = $"{yil}-{ay:D2} ayında yemek hakkı olan öğrenci yok.";
+                return RedirectToAction(nameof(Index), new { query, ay = $"{yil:D4}-{ay:D2}", birimId, durum = (int)durum, includePasif });
+            }
+
+            TempData["Bilgi"] = $"{kaynak} öğrencinin yemek hakkı {hedef:yyyy-MM} ayına aktarıldı ({acilan} yeni açıldı, {kaynak - acilan} zaten açıktı).";
+            return RedirectToAction(nameof(Index), new { query, ay = hedef.ToString("yyyy-MM"), birimId, durum = (int)durum, includePasif });
+        }
+
         // Yemekhane cihazlarını bu ayın haklarıyla eşitler (kuyruğa alır; cihaza CihazSenkronIsleyici yazar)
         [HttpPost("CihazlaEsitle")]
         [ValidateAntiForgeryToken]

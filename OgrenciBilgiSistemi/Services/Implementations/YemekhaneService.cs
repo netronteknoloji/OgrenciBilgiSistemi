@@ -143,6 +143,48 @@ namespace OgrenciBilgiSistemi.Services.Implementations
             return ids.Count;
         }
 
+        // Seçilen ayda hakkı olanların sonraki ay hakkı açılır; sonraki ayda kimsenin hakkı kapatılmaz
+        public async Task<(int Kaynak, int Acilan)> SonrakiAyaAktarAsync(int yil, int ay, CancellationToken ct = default)
+        {
+            var ids = await YemekHakki.HakkiOlanlar(_ctx, yil, ay).Distinct().ToListAsync(ct);
+            if (ids.Count == 0) return (0, 0);
+
+            var hedef = new DateTime(yil, ay, 1).AddMonths(1);
+            int hy = hedef.Year, ha = hedef.Month;
+            var buAyMi = (hy, ha) == GetCurrentYearMonth();
+            var acilan = new List<int>();
+
+            var strategy = _ctx.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
+            {
+                acilan.Clear();
+                await using var tx = await _ctx.Database.BeginTransactionAsync(ct);
+
+                var mevcut = await _ctx.OgrenciYemekler
+                    .Where(x => ids.Contains(x.OgrenciId) && x.Yil == hy && x.Ay == ha)
+                    .ToListAsync(ct);
+
+                acilan.AddRange(AyHakkiYaz(mevcut, ids, hy, ha, aktif: true));
+                await _ctx.SaveChangesAsync(ct);
+
+                // İçinde bulunulan ayın hakkı değiştiyse yemekhane cihazına eklenir
+                if (buAyMi)
+                {
+                    foreach (var id in acilan)
+                        await _cihazSenkron.KuyrugaEkleAsync(id, ct);
+                }
+
+                await tx.CommitAsync(ct);
+            });
+
+            if (buAyMi && acilan.Count > 0)
+                _cihazSenkron.Tetikle();
+
+            _logger.LogInformation("Yemek SonrakiAyaAktar: {Yil}-{Ay} → {HYil}-{HAy}, Kaynak={Kaynak}, Açılan={Acilan}",
+                yil, ay, hy, ha, ids.Count, acilan.Count);
+            return (ids.Count, acilan.Count);
+        }
+
         // Upsert: mevcut kaydın notu korunur; yalnızca hak değişir. Durumu gerçekten değişen öğrencileri döner.
         private List<int> AyHakkiYaz(List<OgrenciYemekModel> mevcut, IEnumerable<int> ids, int yil, int ay, bool aktif)
         {

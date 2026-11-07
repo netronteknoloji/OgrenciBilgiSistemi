@@ -46,6 +46,10 @@ namespace OgrenciBilgiSistemi.Services.Interfaces
         /// <summary>Öğrencilerin belirtilen yıl/ay hakkını tek transaction'da açar/kapatır (not korunur). Etkilenen öğrenci sayısını döner.</summary>
         Task<int> SetAyTopluAsync(IReadOnlyCollection<int> ogrenciIdler, int yil, int ay, bool aktif, CancellationToken ct = default);
 
+        /// <summary>Yıl/ay'da yemek hakkı olanların bir sonraki ay hakkını açar (kimsenin hakkı kapatılmaz, not korunur).
+        /// Kaynak = aktarılan öğrenci sayısı, Acilan = sonraki ayda yeni açılan sayısı.</summary>
+        Task<(int Kaynak, int Acilan)> SonrakiAyaAktarAsync(int yil, int ay, CancellationToken ct = default);
+
         /// <summary>Excel (A sütunu öğrenci no) o ayın tam listesidir: listedekilerin hakkı açılır, olmayanlarınki kapatılır.</summary>
         Task<YemekHakkiIceAktarmaSonucDto> ExceldenAyHakkiYukleAsync(Stream dosya, int yil, int ay, CancellationToken ct = default);
 
