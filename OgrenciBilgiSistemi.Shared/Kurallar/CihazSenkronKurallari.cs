@@ -6,8 +6,14 @@ namespace OgrenciBilgiSistemi.Shared.Kurallar
     {
         Basarili,
         Gecici,   // cihaza ulaşılamadı: cihaz açılana kadar tekrar denenir
-        Kalici,   // cihaz işlemi reddetti: birkaç denemeden sonra vazgeçilir
-        Cakisma   // cihazda bu numarada öğrenciyle eşleşmeyen (elle eklenmiş) kullanıcı var: dokunulmaz, yönetici karar verir
+        Kalici    // cihaz işlemi reddetti: birkaç denemeden sonra vazgeçilir
+    }
+
+    public enum CihazKullaniciIslemi
+    {
+        Yok,  // cihazda olmaması gerekiyor ve yok
+        Yaz,  // cihaza yaz / üzerine yaz (cihazdaki ad ne olursa olsun)
+        Sil   // cihazda olmaması gerekiyor ama var
     }
 
     /// <summary>
@@ -34,6 +40,15 @@ namespace OgrenciBilgiSistemi.Shared.Kurallar
             };
 
         /// <summary>
+        /// Cihazdaki kullanıcıya ne yapılacağı. Cihaza elle kullanıcı eklenmez (Id = OgrenciId),
+        /// bu yüzden cihazdaki ad karara girmez: olması gereken öğrenci yazılır, olmaması gereken silinir.
+        /// </summary>
+        public static CihazKullaniciIslemi KullaniciIslemi(bool cihazdaOlmali, bool cihazdaVar)
+            => cihazdaOlmali ? CihazKullaniciIslemi.Yaz
+             : cihazdaVar ? CihazKullaniciIslemi.Sil
+             : CihazKullaniciIslemi.Yok;
+
+        /// <summary>
         /// Bir denemeden sonra satırın yeni durumu ve (bekliyorsa) sonraki deneme zamanı.
         /// Cihaza ulaşılamaması kalıcı hata sayılmaz: cihaz kapalı kaldıkça (en fazla 30 dk arayla) denenir.
         /// </summary>
@@ -42,9 +57,6 @@ namespace OgrenciBilgiSistemi.Shared.Kurallar
         {
             if (sonuc == CihazSenkronSonucTuru.Basarili)
                 return (CihazSenkronDurumu.Tamamlandi, null);
-
-            if (sonuc == CihazSenkronSonucTuru.Cakisma)
-                return (CihazSenkronDurumu.Basarisiz, null);
 
             if (sonuc == CihazSenkronSonucTuru.Kalici && denemeSayisi >= MaksKaliciDeneme)
                 return (CihazSenkronDurumu.Basarisiz, null);

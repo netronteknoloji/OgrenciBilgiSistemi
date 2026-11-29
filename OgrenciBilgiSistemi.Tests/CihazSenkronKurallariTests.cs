@@ -41,12 +41,24 @@ namespace OgrenciBilgiSistemi.Tests
             Assert.Equal(Simdi.AddMinutes(dakika), sonraki);
         }
 
-        [Fact]
-        public void Elle_eklenmis_kullaniciyla_cakisma_tekrar_denenmez()
+        // Cihazda aynı Id'de adı farklı görünen kullanıcı (ISIL KON / IŞIL KONDAKÇI, ğf1 / YAMAN RECEP YAKIŞIKLI)
+        // aynı öğrencidir: ad karara girmez, üzerine yazılır.
+        [Theory]
+        [InlineData(true, true, CihazKullaniciIslemi.Yaz)]
+        [InlineData(true, false, CihazKullaniciIslemi.Yaz)]
+        [InlineData(false, true, CihazKullaniciIslemi.Sil)]
+        [InlineData(false, false, CihazKullaniciIslemi.Yok)]
+        public void Cihazdaki_kullanici_yalnizca_ogrenci_durumuna_gore_yazilir_veya_silinir(
+            bool olmali, bool cihazdaVar, CihazKullaniciIslemi beklenen)
+            => Assert.Equal(beklenen, CihazSenkronKurallari.KullaniciIslemi(olmali, cihazdaVar));
+
+        [Theory]
+        [InlineData(false, true)]  // pasif öğrenci, yemek hakkı var
+        [InlineData(true, false)]  // aktif öğrenci, bu ay yemek hakkı bitti
+        public void Pasif_veya_hakki_biten_ogrenci_yemekhane_cihazindan_silinir(bool aktif, bool yemekVar)
         {
-            var (durum, sonraki) = CihazSenkronKurallari.SonrakiAdim(1, CihazSenkronSonucTuru.Cakisma, Simdi);
-            Assert.Equal(CihazSenkronDurumu.Basarisiz, durum);
-            Assert.Null(sonraki);
+            var olmali = CihazSenkronKurallari.CihazdaOlmaliMi(IstasyonTipi.Yemekhane, aktif, yemekVar);
+            Assert.Equal(CihazKullaniciIslemi.Sil, CihazSenkronKurallari.KullaniciIslemi(olmali, cihazdaVar: true));
         }
 
         [Fact]

@@ -104,7 +104,8 @@ WHERE CihazId = {cihazId} AND Durum = 3;", ct);
                 {
                     CihazId = g.Key,
                     Bekleyen = g.Count(k => k.Durum == CihazSenkronDurumu.Bekliyor || k.Durum == CihazSenkronDurumu.Isleniyor),
-                    Hatali = g.Count(k => k.Durum == CihazSenkronDurumu.Basarisiz),
+                    // Öğrenci sayısı: aynı öğrencinin birikmiş eski hata satırları tek sayılır
+                    Hatali = g.Where(k => k.Durum == CihazSenkronDurumu.Basarisiz).Select(k => k.OgrenciId).Distinct().Count(),
                     SonBasarili = g.Where(k => k.Durum == CihazSenkronDurumu.Tamamlandi && k.SonHata == null).Max(k => k.TamamlanmaZamani)
                 })
                 .ToListAsync(ct);

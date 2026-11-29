@@ -232,21 +232,14 @@ WHERE (K.Durum = 0 AND K.SonrakiDeneme <= {2}) OR (K.Durum = 1 AND K.KilitBitis 
         var olmali = ogrenci is not null
                      && CihazSenkronKurallari.CihazdaOlmaliMi(cihaz.IstasyonTipi, ogrenci.Aktif, yemekVar.Contains(id));
 
-        // Cihazdaki kullanıcı numaraları elle eklenmiş kayıtlarla (personel vb.) çakışabilir:
-        // adı öğrenciyle uyuşmayan kullanıcıya yazılmaz ve o silinmez, panelde hata olarak gösterilir
-        if (kullanicilar.Kayitlar.TryGetValue(id, out var mevcut) && !AyniKisiMi(mevcut.Ad, ogrenci?.AdSoyad ?? string.Empty))
-        {
-            _logger.LogWarning("Cihaz senkronu: {Cihaz} cihazındaki kullanıcı {Id} ({Ad}) öğrenciyle eşleşmiyor; dokunulmadı.",
-                cihaz.CihazAdi, id, mevcut.Ad);
-            return new IslemSonucu(satir, CihazSenkronSonucTuru.Cakisma, CihazSenkronIslemi.Yok,
-                $"Cihazdaki kullanıcı {id} ({mevcut.Ad}) bu öğrenciyle eşleşmiyor; elle eklenmiş olabilir, dokunulmadı.");
-        }
+        // Cihazdaki ad karara girmez (cihaz adı kısaltıp Türkçe harfleri bozar); Id = OgrenciId yeterli
+        var islem = CihazSenkronKurallari.KullaniciIslemi(olmali, kullanicilar.Kayitlar.ContainsKey(id));
 
-        if (!olmali)
-        {
-            if (mevcut is null)
-                return new IslemSonucu(satir, CihazSenkronSonucTuru.Basarili, CihazSenkronIslemi.Yok, null);
+        if (islem == CihazKullaniciIslemi.Yok)
+            return new IslemSonucu(satir, CihazSenkronSonucTuru.Basarili, CihazSenkronIslemi.Yok, null);
 
+        if (islem == CihazKullaniciIslemi.Sil)
+        {
             // Kullanıcı + kart + parmak izi (12 = tüm kayıtlı veriler)
             var silindi = zk.DeleteEnrollData(MakineNo, id, MakineNo, 12)
                           || zk.SSR_DeleteEnrollData(MakineNo, id.ToString(), 12);
@@ -299,14 +292,6 @@ WHERE (K.Durum = 0 AND K.SonrakiDeneme <= {2}) OR (K.Durum = 1 AND K.KilitBitis 
         return sonuc;
     }
 
-    // Cihaz adı 8 karakterle kısaltabiliyor: biri diğerinin başıysa aynı kişi sayılır
-    private static bool AyniKisiMi(string cihazdaki, string ogrenci)
-    {
-        var a = cihazdaki.Trim();
-        var b = ogrenci.Trim();
-        return a.Length == 0 || b.StartsWith(a, StringComparison.OrdinalIgnoreCase) || a.StartsWith(b, StringComparison.OrdinalIgnoreCase);
-    }
-
     private static int SonHata(CZKEM zk)
     {
         var kod = 0;
@@ -331,6 +316,14 @@ WHERE (K.Durum = 0 AND K.SonrakiDeneme <= {2}) OR (K.Durum = 1 AND K.KilitBitis 
                     .SetProperty(k => k.KilitBitis, (DateTime?)null)
                     .SetProperty(k => k.TamamlanmaZamani, simdi)
                     .SetProperty(k => k.SonHata, hata), ct);
+
+            // Aynı öğrencinin eski hataları artık geçersiz: öğrenci başına en fazla son sonuç kalır
+            var cihazId = sonuc.Satir.CihazId;
+            var ogrenciId = sonuc.Satir.OgrenciId;
+            await db.CihazSenkronKuyrugu
+                .Where(k => k.CihazId == cihazId && k.OgrenciId == ogrenciId
+                            && k.Durum == CihazSenkronDurumu.Basarisiz && k.CihazSenkronKuyruguId < satirId)
+                .ExecuteDeleteAsync(ct);
             return;
         }
 
