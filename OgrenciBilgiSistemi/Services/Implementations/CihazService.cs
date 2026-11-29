@@ -3,10 +3,14 @@ using OgrenciBilgiSistemi.Data;
 using OgrenciBilgiSistemi.Dtos;
 using OgrenciBilgiSistemi.Models;
 using OgrenciBilgiSistemi.Services.Interfaces;
+using OgrenciBilgiSistemi.Shared.Helpers;
 using zkemkeeper;
 
 namespace OgrenciBilgiSistemi.Services.Implementations
 {
+    /// <summary>Cihaz işleminin kullanıcıya gösterilecek nedenle başarısız olması.</summary>
+    public sealed class CihazIslemHatasi(string mesaj) : Exception(mesaj);
+
     public class CihazService : ICihazService
     {
         private const int MACHINE_NO = 1;
@@ -102,10 +106,11 @@ namespace OgrenciBilgiSistemi.Services.Implementations
             await EnsureCihazListAsync(ct);
 
             var cihaz = _cihazlar.FirstOrDefault(c => c.CihazId == cihazId && ZkBaglantiUygunMu(c));
+            // Hatalar boş liste olarak dönmez; aksi halde ekranda "kayıt bulunamadı" görünür
             if (cihaz is null)
             {
                 _logger.LogWarning("Uygun cihaz bulunamadı veya kriterleri karşılamıyor: cihazId={id}", cihazId);
-                return new List<ZkUserDto>();
+                throw new CihazIslemHatasi("Cihaz bulunamadı, pasif ya da IP/port bilgisi eksik.");
             }
 
             var result = new List<ZkUserDto>();
@@ -114,7 +119,7 @@ namespace OgrenciBilgiSistemi.Services.Implementations
             if (baglanti is null)
             {
                 _logger.LogWarning("Bağlantı başarısız (LİSTELE / SC403): {ip}:{port} (ZKERR={code})", cihaz.IpAdresi, cihaz.PortNo, code);
-                return result;
+                throw new CihazIslemHatasi($"Cihaza bağlanılamadı ({cihaz.IpAdresi}:{cihaz.PortNo}, kod {code}).");
             }
 
             using var oturum = baglanti;
@@ -123,16 +128,22 @@ namespace OgrenciBilgiSistemi.Services.Implementations
                 var zk = oturum.Zk;
                 zk.EnableDevice(MACHINE_NO, false);
 
-                // LEGACY İMZA: GetAllUserInfo iterate eder; true döndükçe next kayıt gelir.
+                // SC403 (siyah-beyaz): kullanıcılar önce cihaz belleğine okunur, sonra GetAllUserInfo ile gezilir
+                zk.ReadAllUserID(MACHINE_NO);
+
                 int id = 0;
                 string name = string.Empty, pwd = string.Empty;
                 int privilege = 0;
                 bool enabled = false;
 
-                bool next = zk.GetAllUserInfo(MACHINE_NO, ref id, ref name, ref pwd, ref privilege, ref enabled);
-                while (next)
+                while (zk.GetAllUserInfo(MACHINE_NO, ref id, ref name, ref pwd, ref privilege, ref enabled))
                 {
                     ct.ThrowIfCancellationRequested();
+
+                    // Kart, az önce okunan kullanıcınındır
+                    var kart = string.Empty;
+                    zk.GetStrCardNumber(out kart);
+                    var kartNo = KartNo.Normalize(kart);
 
                     result.Add(new ZkUserDto
                     {
@@ -140,10 +151,8 @@ namespace OgrenciBilgiSistemi.Services.Implementations
                         Name = name,
                         Privilege = privilege,
                         Enabled = enabled,
-                        CardNumber = string.Empty
+                        CardNumber = kartNo is { } k && k != "0" ? k : string.Empty
                     });
-
-                    next = zk.GetAllUserInfo(MACHINE_NO, ref id, ref name, ref pwd, ref privilege, ref enabled);
                 }
 
                 _logger.LogInformation("SC403 kullanıcı listesi okundu: cihazId={id}, ip={ip}, adet={n}", cihazId, cihaz.IpAdresi, result.Count);
@@ -153,7 +162,7 @@ namespace OgrenciBilgiSistemi.Services.Implementations
             catch (Exception ex)
             {
                 _logger.LogError(ex, "SC403 kullanıcı listesi hatası: cihazId={id}, ip={ip}", cihazId, cihaz.IpAdresi);
-                return result;
+                throw new CihazIslemHatasi($"Cihazdan kullanıcılar okunamadı ({ex.GetType().Name}).");
             }
         }
 

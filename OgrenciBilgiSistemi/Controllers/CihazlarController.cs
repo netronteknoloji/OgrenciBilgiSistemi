@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using OgrenciBilgiSistemi.Helpers;
+using OgrenciBilgiSistemi.Services.Implementations;
 using OgrenciBilgiSistemi.Services.Interfaces;
 using OgrenciBilgiSistemi.ViewModels;
 
@@ -148,6 +149,12 @@ namespace OgrenciBilgiSistemi.Controllers
                 return View(new CihazKullanicilariVm { Kullanicilar = users, CihazId = cihazId });
             }
             catch (OperationCanceledException) { throw; }
+            catch (CihazIslemHatasi ex)
+            {
+                // Servis zaten logladı; nedeni ekranda göster
+                TempData["Error"] = $"Kullanıcı listesi alınamadı: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Kullanıcı listesi alınırken hata (cihazId={Id})", cihazId);
