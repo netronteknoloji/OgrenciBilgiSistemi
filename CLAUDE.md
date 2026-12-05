@@ -101,8 +101,9 @@ dotnet ef migrations script --idempotent --project OgrenciBilgiSistemi/OgrenciBi
 
 - **`AppDbContext.IncludeDeleted`** flag'i çoğu entity'de global query filter'ı kontrol eder. Pasif öğrenci raporu için `true` yap.
 - **Profil tabloları** (`VeliProfilModel`, `ServisProfilModel`, `OgretmenProfilModel`): PK = `KullaniciId`.
-- **Menu seed**: 35 menü (Id 1-35), yeni eklerken Id 36'dan başla.
-- **Elle SQL betiği** (`OgrenciBilgiSistemi/Scripts/`) yazılırsa `__EFMigrationsHistory` kaydını da eklemeli; yoksa sonraki idempotent migration betiği aynı adımı tekrar dener.
+- **Menu seed**: 36 menü (Id 1-36), yeni eklerken Id 37'den başla.
+- **Elle SQL betiği** (`OgrenciBilgiSistemi/Scripts/`) yazılırsa `__EFMigrationsHistory` kaydını da eklemeli; yoksa sonraki idempotent migration betiği aynı adımı tekrar dener. Türkçe karakter içeren betiği `sqlcmd -f 65001` ile çalıştır (yoksa veri bozuk yazılır).
+- **Sınıf yoklaması takibi:** API her ders yoklamasında `SinifYoklamaDersKayitlari`'na (sınıf, gün, ders → kim aldı) yazar; "kim almalıydı" MVC'deki haftalık `DersProgramlari`'ndan (Öğretmenler > Ders Programı) okunur. Alınmayan ders kuralı: `Shared/Kurallar/YoklamaTakipKurallari` (ders saati yok; geçmiş günler güncel programa göre).
 - **CI**: `.github/workflows/backend-ci.yml` → MVC + API build ve güvenlik açıklı paket kapısı (Mobil: `codemagic.yaml`).
 - **SMS + push = outbox (`GonderimKuyrugu` tablosu).** Üretici yalnızca kuyruğa ekler (kaynak bayrağıyla aynı transaction'da, `TekilAnahtar` unique); doğrudan `ISmsService.Gonder` / `IPushBildirimGonderici` çağırma, `Task.Run` ile gönderme. MVC: `IGonderimKuyruguService` + `KuyrukTetikleyici`; API: `IYoklamaSmsBildirimService` (yoklama), `BildirimService` (push). Gönderim/tekrar deneme yalnızca MVC'deki `GonderimKuyruguIsleyici`'de (API'nin eklediği satırlar dahil) → MVC app pool çalışır olmalı (AlwaysRunning). Kurallar: `Shared/Kurallar/GonderimKuyruguKurallari`.
 - **Kart okuma kuralları** (öğle çıkışı/dönüşü, yemekhane izni/limiti) tek yerde: `Shared/Kurallar/GecisKurallari` (saf, testli). USB (`KartOkuController`) ve ZKTeco (`KartOkumaOlayIsleyiciService`) yolu `IGecisKarariService` + `GecisKilidi` üzerinden aynı kararı kullanır; kural değişikliği yalnızca orada ve testlerde yapılır.

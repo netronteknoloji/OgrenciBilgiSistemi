@@ -42,7 +42,7 @@
 - **`IncludeDeleted`** flag → çoğu entity'de global query filter. Pasif raporu için `true` yap.
 - **Soft delete:** `RandevuModel`, `OgretmenRandevuModel`, `BildirimModel`, `DuyuruModel` → `Remove()` YASAK, `IsDeleted = true`.
 - **Profil tabloları** (`VeliProfilModel`, `ServisProfilModel`, `OgretmenProfilModel`): PK = `KullaniciId`.
-- **Menu seed:** 35 menü (Id 1-35); yeni eklerken Id 36'dan başla.
+- **Menu seed:** 36 menü (Id 1-36); yeni eklerken Id 37'den başla.
 - **Check constraints:** `OgrenciAidatModel` (`BaslangicYil` 2000-2100, tutarlar ≥0), tarife ve ödeme tablolarında benzer.
 - **Unique:** `OgrenciKartNo` (NULL hariç), `KullaniciAdi` (filtreli). `OgrenciNo` index'i unique **değil**.
 

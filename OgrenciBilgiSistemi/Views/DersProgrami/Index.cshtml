@@ -1,0 +1,98 @@
+@model OgrenciBilgiSistemi.ViewModels.DersProgramiVm
+@using OgrenciBilgiSistemi.ViewModels
+
+@{
+    ViewData["Title"] = "Ders Programı";
+    int dersSayisi = SinifGunYoklamaVm.DersSayisi;
+    int hucreIndex = 0;
+}
+
+<div class="viewport-scroller">
+    <div class="fixed-canvas">
+
+        <div class="card border rounded-4 p-4 mt-4">
+
+            <div class="d-flex gap-2 justify-content-between align-items-center mb-3">
+                <h3 class="text-primary fw-bold mb-0">@ViewData["Title"]</h3>
+            </div>
+
+            <form method="get" asp-action="Index"
+                  class="d-flex align-items-end gap-3 flex-nowrap w-100 bg-body-tertiary border rounded-3 p-3 mb-3">
+                <div class="input-group" style="max-width:360px;">
+                    <span class="input-group-text bg-white"><i class="bi bi-people"></i></span>
+                    <select name="sinifId" class="form-select" onchange="this.form.submit()" asp-items="Model.SinifSecenekleri">
+                        <option value="">Sınıf seçiniz</option>
+                    </select>
+                </div>
+                <div class="text-muted small">
+                    Her ders saatine o derse giren öğretmeni atayın. Yoklama raporunda alınmayan dersin sorumlusu buradan okunur.
+                </div>
+            </form>
+
+            @if (Model.SinifId is null)
+            {
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> Programını görmek veya düzenlemek için bir sınıf seçin.
+                </div>
+            }
+            else
+            {
+                <form method="post" asp-action="Kaydet">
+                    <input type="hidden" name="sinifId" value="@Model.SinifId" />
+
+                    <div class="table-scroll">
+                        <table class="table table-sm align-middle text-center">
+                            <thead class="bg-dark text-white">
+                                <tr>
+                                    <th style="width:90px;">@Model.SinifAd</th>
+                                    @foreach (var g in DersProgramiVm.Gunler)
+                                    {
+                                        <th>@g.Ad</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int ders = 1; ders <= dersSayisi; ders++)
+                                {
+                                    <tr>
+                                        <th class="text-nowrap">Ders @ders</th>
+                                        @foreach (var g in DersProgramiVm.Gunler)
+                                        {
+                                            var atanan = Model.Program.TryGetValue((g.Gun, ders), out var kid) ? kid.ToString() : "";
+                                            <td>
+                                                <input type="hidden" name="hucreler[@hucreIndex].Gun" value="@g.Gun" />
+                                                <input type="hidden" name="hucreler[@hucreIndex].DersNo" value="@ders" />
+                                                <select name="hucreler[@hucreIndex].KullaniciId" class="form-select form-select-sm">
+                                                    <option value="">—</option>
+                                                    @foreach (var o in Model.OgretmenSecenekleri)
+                                                    {
+                                                        if (o.Value == atanan)
+                                                        {
+                                                            <option value="@o.Value" selected>@o.Text</option>
+                                                        }
+                                                        else
+                                                        {
+                                                            <option value="@o.Value">@o.Text</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </td>
+                                            hucreIndex++;
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-save me-1"></i> Kaydet
+                        </button>
+                    </div>
+                </form>
+            }
+        </div>
+
+    </div>
+</div>

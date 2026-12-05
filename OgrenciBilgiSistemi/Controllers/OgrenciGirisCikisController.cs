@@ -4,6 +4,7 @@ using OgrenciBilgiSistemi.Helpers;
 using OgrenciBilgiSistemi.Models;
 using OgrenciBilgiSistemi.Services.Interfaces;
 using OgrenciBilgiSistemi.Shared.Constants;
+using OgrenciBilgiSistemi.Shared.Enums;
 using OgrenciBilgiSistemi.ViewModels;
 
 namespace OgrenciBilgiSistemi.Controllers
@@ -11,11 +12,13 @@ namespace OgrenciBilgiSistemi.Controllers
     public class OgrenciGirisCikisController : Controller
     {
         private readonly IGecisRaporService _gecisRapor;
+        private readonly IBirimService _birimService;
         private readonly ILogger<OgrenciGirisCikisController> _logger;
 
-        public OgrenciGirisCikisController(IGecisRaporService gecisRapor, ILogger<OgrenciGirisCikisController> logger)
+        public OgrenciGirisCikisController(IGecisRaporService gecisRapor, IBirimService birimService, ILogger<OgrenciGirisCikisController> logger)
         {
             _gecisRapor = gecisRapor;
+            _birimService = birimService;
             _logger = logger;
         }
 
@@ -27,6 +30,9 @@ namespace OgrenciBilgiSistemi.Controllers
             RaporTipi raporTipi = RaporTipi.Tumu,
             DateTime? startDate = null,
             DateTime? endDate = null,
+            int? sinifId = null,
+            DateTime? tarih = null,
+            int? ders = null,
             CancellationToken ct = default)
         {
             if (page < 1) page = 1;
@@ -50,7 +56,24 @@ namespace OgrenciBilgiSistemi.Controllers
 
             if (raporTipi == RaporTipi.SinifYoklamasi)
             {
-                vm.SinifYoklamalar = await _gecisRapor.SinifYoklamaListeleAsync(searchString, startDate, endDate, page, ct);
+                var gun = (tarih ?? DateTime.Today).Date;
+                vm.Tarih = gun.ToString("yyyy-MM-dd");
+                vm.SinifSecenekleri = await _birimService.GetSelectListAsync(sinifId, sinifMi: true, filtre: BirimFiltre.Aktif, ct: ct);
+
+                if (sinifId.HasValue)
+                {
+                    vm.SinifGunYoklama = await _gecisRapor.SinifGunYoklamasiAsync(sinifId.Value, gun, ct);
+                    vm.SinifId = vm.SinifGunYoklama?.BirimId;
+                    if (vm.SinifGunYoklama is not null && ders is >= 1 and <= SinifGunYoklamaVm.DersSayisi)
+                        vm.SeciliDers = ders;
+                }
+                if (vm.SinifGunYoklama is null)
+                {
+                    vm.SinifOzetleri = await _gecisRapor.SinifGunOzetleriAsync(gun, ct);
+                    vm.AlinmayanDersler = await _gecisRapor.AlinmayanDerslerAsync(gun, ct);
+                    vm.DersProgramiVar = vm.AlinmayanDersler.Count > 0 || await _gecisRapor.DersProgramiVarMiAsync(ct);
+                }
+
                 return View(vm);
             }
 
@@ -260,48 +283,92 @@ namespace OgrenciBilgiSistemi.Controllers
             DateTime? startDate,
             DateTime? endDate,
             RaporTipi raporTipi = RaporTipi.Tumu,
+            int? sinifId = null,
+            DateTime? tarih = null,
             CancellationToken ct = default)
         {
             using var workbook = new XLWorkbook();
 
             if (raporTipi == RaporTipi.SinifYoklamasi)
             {
-                var liste = await _gecisRapor.TumSinifYoklamaListeleAsync(searchString, startDate, endDate, ct);
+                var gun = (tarih ?? DateTime.Today).Date;
+                var yoklama = sinifId.HasValue
+                    ? await _gecisRapor.SinifGunYoklamasiAsync(sinifId.Value, gun, ct)
+                    : null;
 
-                var ws2 = workbook.Worksheets.Add("Sınıf Yoklaması");
-                ws2.Cell(1, 1).Value = "Ad Soyad";
-                ws2.Cell(1, 2).Value = "Sınıf/Birim";
-                ws2.Cell(1, 3).Value = "Tarih";
-                for (int i = 1; i <= 8; i++) ws2.Cell(1, 3 + i).Value = $"Ders {i}";
-                ws2.Cell(1, 12).Value = "Kaydeden";
-                BasligiBicimle(ws2.Range(1, 1, 1, 12));
-
-                int r = 2;
-                foreach (var sy in liste)
+                string dosyaAdi;
+                if (yoklama is not null)
                 {
-                    ws2.Cell(r, 1).Value = sy.Ogrenci?.OgrenciAdSoyad ?? "-";
-                    ws2.Cell(r, 2).Value = sy.Ogrenci?.Birim?.BirimAd ?? "-";
-                    var ct2 = ws2.Cell(r, 3);
-                    ct2.Value = sy.OlusturulmaTarihi;
-                    ct2.Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
-                    ws2.Cell(r, 4).Value = YoklamaMetinleri.MetinGetir(sy.Ders1);
-                    ws2.Cell(r, 5).Value = YoklamaMetinleri.MetinGetir(sy.Ders2);
-                    ws2.Cell(r, 6).Value = YoklamaMetinleri.MetinGetir(sy.Ders3);
-                    ws2.Cell(r, 7).Value = YoklamaMetinleri.MetinGetir(sy.Ders4);
-                    ws2.Cell(r, 8).Value = YoklamaMetinleri.MetinGetir(sy.Ders5);
-                    ws2.Cell(r, 9).Value = YoklamaMetinleri.MetinGetir(sy.Ders6);
-                    ws2.Cell(r, 10).Value = YoklamaMetinleri.MetinGetir(sy.Ders7);
-                    ws2.Cell(r, 11).Value = YoklamaMetinleri.MetinGetir(sy.Ders8);
-                    ws2.Cell(r, 12).Value = sy.Kullanici?.KullaniciAdi ?? "-";
-                    r++;
+                    // Başlıkta her dersin öğretmeni ve saati; satırlarda öğrenci × ders durumu
+                    var ws2 = workbook.Worksheets.Add("Sınıf Yoklaması");
+                    ws2.Cell(1, 1).Value = "No";
+                    ws2.Cell(1, 2).Value = "Ad Soyad";
+                    foreach (var d in yoklama.Dersler)
+                    {
+                        var hucre = ws2.Cell(1, 2 + d.DersNo);
+                        hucre.Value = $"Ders {d.DersNo}\n{DersOzetMetni(d)}";
+                        hucre.Style.Alignment.WrapText = true;
+                    }
+                    int sonKolon = 2 + SinifGunYoklamaVm.DersSayisi;
+                    BasligiBicimle(ws2.Range(1, 1, 1, sonKolon));
+
+                    int r = 2;
+                    foreach (var o in yoklama.Ogrenciler)
+                    {
+                        ws2.Cell(r, 1).Value = o.OgrenciNo;
+                        ws2.Cell(r, 2).Value = o.OgrenciAdSoyad;
+                        for (int i = 0; i < SinifGunYoklamaVm.DersSayisi; i++)
+                            ws2.Cell(r, 3 + i).Value = YoklamaMetinleri.MetinGetir(o.Dersler[i]);
+                        r++;
+                    }
+                    SayfayiSonlandir(ws2, sonKolon, r,
+                        $"{yoklama.BirimAd} • {gun:dd.MM.yyyy} • {yoklama.AlinanDersSayisi}/{SinifGunYoklamaVm.DersSayisi} ders alındı");
+                    dosyaAdi = $"SinifYoklamasi_{yoklama.BirimAd}_{gun:yyyyMMdd}.xlsx";
                 }
-                SayfayiSonlandir(ws2, 12, r, $"Toplam {liste.Count} kayıt");
+                else
+                {
+                    var ozetler = await _gecisRapor.SinifGunOzetleriAsync(gun, ct);
+                    var ws2 = workbook.Worksheets.Add("Sınıflar");
+                    ws2.Cell(1, 1).Value = "Sınıf";
+                    ws2.Cell(1, 2).Value = "Öğrenci";
+                    ws2.Cell(1, 3).Value = "Alınan Ders";
+                    BasligiBicimle(ws2.Range(1, 1, 1, 3));
+
+                    int r = 2;
+                    foreach (var s in ozetler)
+                    {
+                        ws2.Cell(r, 1).Value = s.BirimAd;
+                        ws2.Cell(r, 2).Value = s.OgrenciSayisi;
+                        ws2.Cell(r, 3).Value = $"{s.AlinanDersSayisi}/{SinifGunYoklamaVm.DersSayisi}";
+                        r++;
+                    }
+                    SayfayiSonlandir(ws2, 3, r, $"{gun:dd.MM.yyyy} • {ozetler.Count} sınıf");
+
+                    // Ders programına göre yoklaması alınmayan dersler
+                    var alinmayanlar = await _gecisRapor.AlinmayanDerslerAsync(gun, ct);
+                    var ws3 = workbook.Worksheets.Add("Alınmayanlar");
+                    ws3.Cell(1, 1).Value = "Öğretmen";
+                    ws3.Cell(1, 2).Value = "Sınıf";
+                    ws3.Cell(1, 3).Value = "Ders";
+                    BasligiBicimle(ws3.Range(1, 1, 1, 3));
+                    r = 2;
+                    foreach (var a in alinmayanlar)
+                    {
+                        ws3.Cell(r, 1).Value = a.OgretmenAdi;
+                        ws3.Cell(r, 2).Value = a.BirimAd;
+                        ws3.Cell(r, 3).Value = a.DersNo;
+                        r++;
+                    }
+                    SayfayiSonlandir(ws3, 3, r, $"{gun:dd.MM.yyyy} • {alinmayanlar.Count} ders alınmadı");
+
+                    dosyaAdi = $"SinifYoklamasi_{gun:yyyyMMdd}.xlsx";
+                }
 
                 using var ms = new MemoryStream();
                 workbook.SaveAs(ms);
                 return File(ms.ToArray(),
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    $"SinifYoklamasi_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                    dosyaAdi);
             }
 
             if (raporTipi == RaporTipi.ServisYoklamasi)
@@ -381,6 +448,13 @@ namespace OgrenciBilgiSistemi.Controllers
             return File(stream.ToArray(),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "OgrenciGirisCikis.xlsx");
+        }
+
+        private static string DersOzetMetni(SinifDersDurumuVm d)
+        {
+            if (!d.Alindi) return "Alınmadı";
+            if (d.OgretmenAdi is null) return "Öğretmen bilinmiyor";
+            return d.Saat.HasValue ? $"{d.OgretmenAdi} ({d.Saat:HH:mm})" : d.OgretmenAdi;
         }
 
         private static void BasligiBicimle(IXLRange headerRange) => ExcelYardimci.BasligiBicimle(headerRange);

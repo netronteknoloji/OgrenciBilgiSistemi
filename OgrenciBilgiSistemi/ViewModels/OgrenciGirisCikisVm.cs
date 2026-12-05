@@ -37,18 +37,22 @@ namespace OgrenciBilgiSistemi.ViewModels
         public string? EndDate { get; set; }
         public string RaporTipiStr { get; set; } = "0";
         public SayfalanmisListeModel<OgrenciDetayModel>? Gecisler { get; set; }
-        public SayfalanmisListeModel<SinifYoklamaModel>? SinifYoklamalar { get; set; }
 
-        // Görünen aktif sayfanın paging bilgileri (view'da kolay kullanım için)
-        public int SayfaIndeks =>
-            Gecisler?.SayfaIndeks ?? SinifYoklamalar?.SayfaIndeks ?? 1;
-        public int ToplamSayfa =>
-            Gecisler?.ToplamSayfa ?? SinifYoklamalar?.ToplamSayfa ?? 1;
-        public int ToplamSayi =>
-            Gecisler?.ToplamSayi ?? SinifYoklamalar?.ToplamSayi ?? 0;
-        public bool OncekiSayfaVar =>
-            Gecisler?.OncekiSayfaVar ?? SinifYoklamalar?.OncekiSayfaVar ?? false;
-        public bool SonrakiSayfaVar =>
-            Gecisler?.SonrakiSayfaVar ?? SinifYoklamalar?.SonrakiSayfaVar ?? false;
+        // Sınıf yoklaması: sınıf seçilmediyse SinifOzetleri, seçildiyse SinifGunYoklama dolu
+        public int? SinifId { get; set; }
+        public int? SeciliDers { get; set; }  // 1-8; null = tüm dersler
+        public string Tarih { get; set; } = DateTime.Today.ToString("yyyy-MM-dd");
+        public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> SinifSecenekleri { get; set; } = new();
+        public List<SinifGunOzetiVm>? SinifOzetleri { get; set; }
+        public SinifGunYoklamaVm? SinifGunYoklama { get; set; }
+        public List<AlinmayanDersVm>? AlinmayanDersler { get; set; }
+        public bool DersProgramiVar { get; set; }
+
+        // Geçiş listesinin paging bilgileri (view'da kolay kullanım için)
+        public int SayfaIndeks => Gecisler?.SayfaIndeks ?? 1;
+        public int ToplamSayfa => Gecisler?.ToplamSayfa ?? 1;
+        public int ToplamSayi => Gecisler?.ToplamSayi ?? 0;
+        public bool OncekiSayfaVar => Gecisler?.OncekiSayfaVar ?? false;
+        public bool SonrakiSayfaVar => Gecisler?.SonrakiSayfaVar ?? false;
     }
 }

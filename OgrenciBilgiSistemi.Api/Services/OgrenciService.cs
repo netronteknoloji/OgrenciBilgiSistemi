@@ -354,6 +354,28 @@ namespace OgrenciBilgiSistemi.Api.Services
                         yazilanlar.Add(kayit);
                 }
 
+                // Dersi kimin aldığı: SinifYoklamalar öğretmeni yalnızca günün ilk kaydında tutar,
+                // ders bazında öğretmen panelde bu tablodan okunur. Tekrar kayıtta son kaydeden yazılır.
+                if (yazilanlar.Count > 0)
+                {
+                    const string dersKaydiSorgusu = @"
+                        DECLARE @Bugun DATE = CAST(GETDATE() AS DATE);
+                        MERGE INTO SinifYoklamaDersKayitlari AS target
+                        USING (SELECT @sinifId AS BirimId, @Bugun AS Tarih, @dersNo AS DersNo) AS source
+                        ON (target.BirimId = source.BirimId AND target.Tarih = source.Tarih AND target.DersNo = source.DersNo)
+                        WHEN MATCHED THEN
+                            UPDATE SET KullaniciId = @kullaniciId, GuncellenmeTarihi = GETDATE()
+                        WHEN NOT MATCHED THEN
+                            INSERT (BirimId, Tarih, DersNo, KullaniciId, KayitTarihi)
+                            VALUES (@sinifId, @Bugun, @dersNo, @kullaniciId, GETDATE());";
+
+                    await using var dersCmd = new SqlCommand(dersKaydiSorgusu, conn, transaction);
+                    dersCmd.Parameters.AddWithValue("@sinifId", sinifId);
+                    dersCmd.Parameters.Add("@dersNo", System.Data.SqlDbType.TinyInt).Value = (byte)dersNumarasi;
+                    dersCmd.Parameters.AddWithValue("@kullaniciId", ogretmenId);
+                    await dersCmd.ExecuteNonQueryAsync();
+                }
+
                 await transaction.CommitAsync();
                 return yazilanlar;
             }

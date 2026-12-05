@@ -14,12 +14,21 @@
     var endDate = Model?.EndDate;
     var vRapor = Model?.RaporTipiStr ?? "0";
     var rt = Model?.RaporTipi ?? RaporTipi.Tumu;
-    bool gosterGecis = rt == RaporTipi.Tumu || rt == RaporTipi.AnaKapiGecisleri || rt == RaporTipi.YemekhaneGecisleri;
     bool gosterSinif = rt == RaporTipi.SinifYoklamasi;
 
     string SinifDurumMetni(int? d) => YoklamaMetinleri.MetinGetir(d);
 
     string SinifDurumBadge(int? d) => YoklamaRenkleri.CssSinifGetir(d);
+
+    var sinifGun = Model?.SinifGunYoklama;
+    var tarih = Model?.Tarih;
+    int dersSayisi = OgrenciBilgiSistemi.ViewModels.SinifGunYoklamaVm.DersSayisi;
+    int? seciliDers = Model?.SeciliDers;
+
+    // Gün gezintisi: sınıf ve ders seçimi korunur
+    var gun = DateTime.TryParse(tarih, CultureInfo.InvariantCulture, DateTimeStyles.None, out var tg) ? tg : DateTime.Today;
+    var oncekiGun = gun.AddDays(-1).ToString("yyyy-MM-dd");
+    var sonrakiGun = gun.AddDays(1).ToString("yyyy-MM-dd");
 }
 
 <div class="viewport-scroller">
@@ -37,7 +46,9 @@
                    asp-route-searchString="@currentFilter"
                    asp-route-startDate="@startDate"
                    asp-route-endDate="@endDate"
-                   asp-route-raporTipi="@vRapor">
+                   asp-route-raporTipi="@vRapor"
+                   asp-route-sinifId="@(gosterSinif ? Model?.SinifId : null)"
+                   asp-route-tarih="@(gosterSinif ? tarih : null)">
                     <i class="bi bi-file-earmark-excel"></i> Excel'e Aktar
                 </a>
             </div>
@@ -48,23 +59,55 @@
 
                 <input type="hidden" name="page" value="1" />
 
-                <!-- Arama -->
-                <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input name="searchString" value="@currentFilter"
-                           class="form-control" placeholder="Ad/soyad, numara veya kart no…" style="width:260px;" />
-                </div>
+                @if (gosterSinif)
+                {
+                    <!-- Sınıf + gün -->
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-people"></i></span>
+                        <select name="sinifId" class="form-select" style="width:220px;" onchange="this.form.submit()"
+                                asp-items="Model.SinifSecenekleri">
+                        </select>
+                    </div>
 
-                <!-- Tarihler -->
-                <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-calendar-event"></i></span>
-                    <input name="startDate" type="date" value="@startDate" class="form-control" />
-                </div>
+                    @if (seciliDers.HasValue)
+                    {
+                        <input type="hidden" name="ders" value="@seciliDers" />
+                    }
 
-                <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-calendar-event"></i></span>
-                    <input name="endDate" type="date" value="@endDate" class="form-control" />
-                </div>
+                    <div class="input-group flex-nowrap">
+                        <a class="btn btn-outline-secondary" title="Önceki gün"
+                           asp-action="Detay" asp-route-raporTipi="@vRapor" asp-route-sinifId="@Model?.SinifId"
+                           asp-route-ders="@seciliDers" asp-route-tarih="@oncekiGun">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                        <input name="tarih" type="date" value="@tarih" class="form-control" onchange="this.form.submit()" />
+                        <a class="btn btn-outline-secondary" title="Sonraki gün"
+                           asp-action="Detay" asp-route-raporTipi="@vRapor" asp-route-sinifId="@Model?.SinifId"
+                           asp-route-ders="@seciliDers" asp-route-tarih="@sonrakiGun">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <!-- Arama -->
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input name="searchString" value="@currentFilter"
+                               class="form-control" placeholder="Ad/soyad, numara veya kart no…" style="width:260px;" />
+                    </div>
+
+                    <!-- Tarihler -->
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-calendar-event"></i></span>
+                        <input name="startDate" type="date" value="@startDate" class="form-control" />
+                    </div>
+
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-calendar-event"></i></span>
+                        <input name="endDate" type="date" value="@endDate" class="form-control" />
+                    </div>
+                }
 
                 <!-- Rapor Tipi -->
                 <div class="input-group">
@@ -92,11 +135,241 @@
             </form>
 
             <!-- Liste -->
-            @{
-                bool bos = (gosterGecis && (Model.Gecisler == null || !Model.Gecisler.Any()))
-                        || (gosterSinif && (Model.SinifYoklamalar == null || !Model.SinifYoklamalar.Any()));
+            @if (gosterSinif)
+            {
+                if (sinifGun is not null)
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <span class="fs-5 fw-semibold">@sinifGun.BirimAd</span>
+                            <span class="text-muted ms-2">@sinifGun.Tarih.ToString("dd.MM.yyyy dddd", culture)</span>
+                            <span class="badge @(sinifGun.AlinanDersSayisi == dersSayisi ? "bg-success" : "bg-secondary") ms-2">
+                                @sinifGun.AlinanDersSayisi/@dersSayisi ders alındı
+                            </span>
+                        </div>
+                        <a class="btn btn-outline-secondary btn-sm" asp-action="Detay"
+                           asp-route-raporTipi="@vRapor" asp-route-tarih="@tarih">
+                            <i class="bi bi-arrow-left"></i> Tüm sınıflar
+                        </a>
+                    </div>
+
+                    <!-- Ders özeti -->
+                    <div class="row row-cols-2 row-cols-md-4 row-cols-xl-8 g-2 mb-3">
+                        @foreach (var d in sinifGun.Dersler)
+                        {
+                            bool secili = seciliDers == d.DersNo;
+                            bool sorumluAlmadi = !d.Alindi && d.SorumluOgretmenAdi is not null;
+                            <div class="col">
+                                <a class="d-block text-reset text-decoration-none border rounded-3 p-2 h-100
+                                          @(d.Alindi ? "border-success bg-success-subtle" : sorumluAlmadi ? "border-danger bg-danger-subtle" : "bg-body-tertiary")
+                                          @(secili ? "border-primary border-2 shadow" : "")"
+                                   title="@(secili ? "Tüm derslere dön" : $"Yalnızca Ders {d.DersNo}")"
+                                   asp-action="Detay" asp-route-raporTipi="@vRapor" asp-route-sinifId="@sinifGun.BirimId"
+                                   asp-route-tarih="@tarih" asp-route-ders="@(secili ? null : d.DersNo)">
+                                    <div class="fw-semibold">Ders @d.DersNo @if (secili) {<i class="bi bi-funnel-fill text-primary small"></i>}</div>
+                                    @if (sorumluAlmadi)
+                                    {
+                                        <div class="small text-danger"><i class="bi bi-x-circle"></i> Alınmadı</div>
+                                        <div class="small text-danger text-truncate" title="Ders programına göre sorumlu">Sorumlu: @d.SorumluOgretmenAdi</div>
+                                    }
+                                    else if (!d.Alindi)
+                                    {
+                                        <div class="small text-muted"><i class="bi bi-x-circle"></i> Alınmadı</div>
+                                    }
+                                    else if (d.OgretmenAdi is null)
+                                    {
+                                        <div class="small text-success"><i class="bi bi-check-circle"></i> Alındı</div>
+                                        <div class="small text-muted" title="Bu gün için ders bazında öğretmen kaydı yok">Öğretmen bilinmiyor</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="small text-success text-truncate" title="@d.OgretmenAdi"><i class="bi bi-person-check"></i> @d.OgretmenAdi</div>
+                                        <div class="small text-muted">@d.Saat?.ToString("HH:mm")</div>
+                                    }
+                                    @if (d.Alindi && d.SorumluOgretmenAdi is not null && d.OgretmenAdi is not null && d.SorumluOgretmenAdi != d.OgretmenAdi)
+                                    {
+                                        <div class="small text-muted text-truncate" title="Ders programındaki öğretmen">Program: @d.SorumluOgretmenAdi</div>
+                                    }
+                                </a>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Öğrenci × ders -->
+                    @if (!sinifGun.Ogrenciler.Any())
+                    {
+                        <div class="alert alert-warning mb-0">
+                            <i class="bi bi-exclamation-triangle-fill"></i> Bu sınıfta aktif öğrenci yok.
+                        </div>
+                    }
+                    else if (seciliDers is int sd)
+                    {
+                        // Tek ders: durum dağılımı + öğrenci listesi
+                        var dersBilgi = sinifGun.Dersler[sd - 1];
+                        var dagilim = sinifGun.Ogrenciler
+                            .GroupBy(o => o.Dersler[sd - 1])
+                            .OrderBy(g => g.Key.HasValue ? g.Key.Value : int.MaxValue)
+                            .ToList();
+
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="fw-semibold me-1">Ders @sd</span>
+                            @if (dersBilgi.OgretmenAdi is not null)
+                            {
+                                <span class="text-muted small me-2"><i class="bi bi-person-check"></i> @dersBilgi.OgretmenAdi @dersBilgi.Saat?.ToString("HH:mm")</span>
+                            }
+                            @foreach (var g in dagilim)
+                            {
+                                if (g.Key.HasValue)
+                                {
+                                    <span class="badge @SinifDurumBadge(g.Key)">@SinifDurumMetni(g.Key): @g.Count()</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-dark border">Yoklama yok: @g.Count()</span>
+                                }
+                            }
+                            <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Detay"
+                               asp-route-raporTipi="@vRapor" asp-route-sinifId="@sinifGun.BirimId" asp-route-tarih="@tarih">
+                                <i class="bi bi-grid-3x3"></i> Tüm dersler
+                            </a>
+                        </div>
+
+                        <div class="table-scroll">
+                            <table class="table table-hover table-sm align-middle">
+                                <thead class="bg-dark text-white">
+                                    <tr>
+                                        <th class="text-center" style="width:90px;">No</th>
+                                        <th>Adı Soyadı</th>
+                                        <th class="text-center" style="width:160px;">Ders @sd</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var o in sinifGun.Ogrenciler)
+                                    {
+                                        var d = o.Dersler[sd - 1];
+                                        <tr>
+                                            <td class="text-center">@o.OgrenciNo</td>
+                                            <td>@o.OgrenciAdSoyad</td>
+                                            <td class="text-center">@if (d.HasValue) {<span class="badge @SinifDurumBadge(d)">@SinifDurumMetni(d)</span>} else {<span class="text-muted">—</span>}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-scroll">
+                            <table class="table table-hover table-sm align-middle text-center">
+                                <thead class="bg-dark text-white">
+                                    <tr>
+                                        <th>No</th>
+                                        <th class="text-start">Adı Soyadı</th>
+                                        @for (int i = 1; i <= dersSayisi; i++)
+                                        {
+                                            <th>D@(i)</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var o in sinifGun.Ogrenciler)
+                                    {
+                                        <tr>
+                                            <td>@o.OgrenciNo</td>
+                                            <td class="text-start">@o.OgrenciAdSoyad</td>
+                                            @for (int i = 0; i < dersSayisi; i++)
+                                            {
+                                                var d = o.Dersler[i];
+                                                <td>@if (d.HasValue) {<span class="badge @SinifDurumBadge(d)">@SinifDurumMetni(d)</span>} else {<span class="text-muted">—</span>}</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-muted mt-2">Toplam <strong>@sinifGun.Ogrenciler.Count</strong> öğrenci</div>
+                    }
+                }
+                else if (Model?.SinifOzetleri is { Count: > 0 } ozetler)
+                {
+                    <!-- Aktif sınıflar -->
+                    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-2">
+                        @foreach (var s in ozetler)
+                        {
+                            <div class="col">
+                                <a class="card h-100 text-decoration-none shadow-sm" asp-action="Detay"
+                                   asp-route-raporTipi="@vRapor" asp-route-sinifId="@s.BirimId" asp-route-tarih="@tarih">
+                                    <div class="card-body p-3">
+                                        <div class="fw-semibold text-body">@s.BirimAd</div>
+                                        <div class="small text-muted mb-2">@s.OgrenciSayisi öğrenci</div>
+                                        <span class="badge @(s.AlinanDersSayisi == 0 ? "bg-secondary" : s.AlinanDersSayisi == dersSayisi ? "bg-success" : "bg-primary")">
+                                            @s.AlinanDersSayisi/@dersSayisi ders alındı
+                                        </span>
+                                    </div>
+                                </a>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Ders programına göre yoklama almayan öğretmenler -->
+                    <h5 class="fw-semibold mt-4 mb-2">
+                        Yoklama almayan öğretmenler
+                        <span class="text-muted fs-6 fw-normal">@gun.ToString("dd.MM.yyyy dddd", culture)</span>
+                    </h5>
+                    @if (!(Model?.DersProgramiVar ?? false))
+                    {
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> Ders programı girilmemiş. Sorumlu öğretmenleri görmek için
+                            <a asp-controller="DersProgrami" asp-action="Index">Öğretmenler &gt; Ders Programı</a> ekranından program girin.
+                        </div>
+                    }
+                    else if (Model!.AlinmayanDersler is not { Count: > 0 } alinmayanlar)
+                    {
+                        <div class="alert alert-success mb-0">
+                            <i class="bi bi-check-circle-fill"></i> Bu gün programdaki tüm derslerin yoklaması alınmış.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-scroll">
+                            <table class="table table-hover table-sm align-middle">
+                                <thead class="bg-dark text-white">
+                                    <tr>
+                                        <th style="width:240px;">Öğretmen</th>
+                                        <th>Alınmayan dersler</th>
+                                        <th class="text-center" style="width:90px;">Adet</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var grup in alinmayanlar.GroupBy(a => new { a.KullaniciId, a.OgretmenAdi }))
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@grup.Key.OgretmenAdi</td>
+                                            <td>
+                                                @foreach (var a in grup)
+                                                {
+                                                    <a class="badge text-bg-danger text-decoration-none me-1"
+                                                       asp-action="Detay" asp-route-raporTipi="@vRapor" asp-route-sinifId="@a.BirimId"
+                                                       asp-route-tarih="@tarih" asp-route-ders="@a.DersNo">@a.BirimAd D@(a.DersNo)</a>
+                                                }
+                                            </td>
+                                            <td class="text-center">@grup.Count()</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-muted mt-2">Toplam <strong>@alinmayanlar.Count</strong> ders alınmadı</div>
+                    }
+                }
+                else
+                {
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle-fill"></i> Aktif sınıf bulunamadı.
+                    </div>
+                }
             }
-            @if (bos)
+            else if (Model.Gecisler == null || !Model.Gecisler.Any())
             {
                 <div class="alert alert-warning mb-0">
                     <i class="bi bi-exclamation-triangle-fill"></i> Kayıt bulunamadı.
@@ -105,8 +378,6 @@
             else
             {
                 <div class="table-scroll">
-                @if (gosterGecis)
-                {
                     <table class="table table-hover table-sm align-middle">
                         <thead class="bg-dark text-white">
                             <tr class="text-center">
@@ -138,41 +409,6 @@
                             }
                         </tbody>
                     </table>
-                }
-                else if (gosterSinif)
-                {
-                    <table class="table table-hover table-sm align-middle text-center">
-                        <thead class="bg-dark text-white">
-                            <tr>
-                                <th class="text-start">Adı Soyadı</th>
-                                <th>Sınıfı</th>
-                                <th>Tarih</th>
-                                <th>D1</th><th>D2</th><th>D3</th><th>D4</th>
-                                <th>D5</th><th>D6</th><th>D7</th><th>D8</th>
-                                <th>Kaydeden</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var sy in Model.SinifYoklamalar!)
-                            {
-                                <tr>
-                                    <td class="text-start">@sy.Ogrenci?.OgrenciAdSoyad</td>
-                                    <td>@sy.Ogrenci?.Birim?.BirimAd</td>
-                                    <td>@sy.OlusturulmaTarihi.ToString("dd.MM.yyyy HH:mm")</td>
-                                    <td>@if (sy.Ders1.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders1)">@SinifDurumMetni(sy.Ders1)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders2.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders2)">@SinifDurumMetni(sy.Ders2)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders3.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders3)">@SinifDurumMetni(sy.Ders3)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders4.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders4)">@SinifDurumMetni(sy.Ders4)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders5.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders5)">@SinifDurumMetni(sy.Ders5)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders6.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders6)">@SinifDurumMetni(sy.Ders6)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders7.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders7)">@SinifDurumMetni(sy.Ders7)</span>} else {<text>-</text>}</td>
-                                    <td>@if (sy.Ders8.HasValue) {<span class="badge @SinifDurumBadge(sy.Ders8)">@SinifDurumMetni(sy.Ders8)</span>} else {<text>-</text>}</td>
-                                    <td>@(sy.Kullanici?.KullaniciAdi ?? "-")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                }
                 </div>
 
                 <!-- Sayfalama -->

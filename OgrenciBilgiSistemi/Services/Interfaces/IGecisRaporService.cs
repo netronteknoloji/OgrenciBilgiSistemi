@@ -6,15 +6,21 @@ namespace OgrenciBilgiSistemi.Services.Interfaces
     public interface IGecisRaporService
     {
         // Genel listeler (Detay action)
-        Task<SayfalanmisListeModel<SinifYoklamaModel>> SinifYoklamaListeleAsync(
-            string? search, DateTime? startDate, DateTime? endDate, int page, CancellationToken ct = default);
         Task<SayfalanmisListeModel<OgrenciDetayModel>> GecisListeleAsync(
             string? sortOrder, string? search, DateTime? startDate, DateTime? endDate,
             IstasyonTipi? istasyon, int page, CancellationToken ct = default);
 
+        // Sınıf yoklaması (sınıf + gün)
+        Task<List<SinifGunOzetiVm>> SinifGunOzetleriAsync(DateTime tarih, CancellationToken ct = default);
+        Task<SinifGunYoklamaVm?> SinifGunYoklamasiAsync(int birimId, DateTime tarih, CancellationToken ct = default);
+
+        /// <summary>Ders programına göre o gün yoklaması alınmamış dersler (aktif sınıflar).</summary>
+        Task<List<AlinmayanDersVm>> AlinmayanDerslerAsync(DateTime tarih, CancellationToken ct = default);
+
+        /// <summary>Aktif sınıflar için hiç ders programı girilmiş mi.</summary>
+        Task<bool> DersProgramiVarMiAsync(CancellationToken ct = default);
+
         // Genel Excel (DetayExcel action)
-        Task<List<SinifYoklamaModel>> TumSinifYoklamaListeleAsync(
-            string? search, DateTime? startDate, DateTime? endDate, CancellationToken ct = default);
         Task<List<OgrenciDetayModel>> TumGecislerGetirAsync(
             string? search, DateTime? startDate, DateTime? endDate, IstasyonTipi? istasyon, CancellationToken ct = default);
 

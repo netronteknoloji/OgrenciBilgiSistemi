@@ -241,6 +241,41 @@ namespace OgrenciBilgiSistemi.Migrations
                     b.ToTable("CihazSenkronKuyrugu");
                 });
 
+            modelBuilder.Entity("OgrenciBilgiSistemi.Models.DersProgramiModel", b =>
+                {
+                    b.Property<int>("DersProgramiId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DersProgramiId"));
+
+                    b.Property<int>("BirimId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("DersNo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Gun")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.HasKey("DersProgramiId");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.HasIndex("BirimId", "Gun", "DersNo")
+                        .IsUnique();
+
+                    b.ToTable("DersProgramlari", t =>
+                        {
+                            t.HasCheckConstraint("CK_DersProgrami_DersNo", "[DersNo] BETWEEN 1 AND 8");
+
+                            t.HasCheckConstraint("CK_DersProgrami_Gun", "[Gun] BETWEEN 1 AND 7");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciBilgiSistemi.Models.DuyuruModel", b =>
                 {
                     b.Property<int>("DuyuruId")
@@ -826,6 +861,15 @@ namespace OgrenciBilgiSistemi.Migrations
                             Baslik = "Servis Şoför Raporu",
                             Controller = "ServisRapor",
                             Sirala = 6
+                        },
+                        new
+                        {
+                            Id = 36,
+                            Action = "Index",
+                            AnaMenuId = 2,
+                            Baslik = "Ders Programı",
+                            Controller = "DersProgrami",
+                            Sirala = 3
                         });
                 });
 
@@ -1398,6 +1442,47 @@ namespace OgrenciBilgiSistemi.Migrations
                     b.ToTable("ServisYoklamalar");
                 });
 
+            modelBuilder.Entity("OgrenciBilgiSistemi.Models.SinifYoklamaDersKaydiModel", b =>
+                {
+                    b.Property<int>("SinifYoklamaDersKaydiId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SinifYoklamaDersKaydiId"));
+
+                    b.Property<int>("BirimId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("DersNo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("GuncellenmeTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("KayitTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Tarih")
+                        .HasColumnType("date");
+
+                    b.HasKey("SinifYoklamaDersKaydiId");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.HasIndex("Tarih");
+
+                    b.HasIndex("BirimId", "Tarih", "DersNo")
+                        .IsUnique();
+
+                    b.ToTable("SinifYoklamaDersKayitlari", t =>
+                        {
+                            t.HasCheckConstraint("CK_SinifYoklamaDersKaydi_DersNo", "[DersNo] BETWEEN 1 AND 8");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciBilgiSistemi.Models.SinifYoklamaModel", b =>
                 {
                     b.Property<int>("SinifYoklamaId")
@@ -1652,6 +1737,25 @@ namespace OgrenciBilgiSistemi.Migrations
                         .HasForeignKey("OgrenciId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OgrenciBilgiSistemi.Models.DersProgramiModel", b =>
+                {
+                    b.HasOne("OgrenciBilgiSistemi.Models.BirimModel", "Birim")
+                        .WithMany()
+                        .HasForeignKey("BirimId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciBilgiSistemi.Models.KullaniciModel", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Birim");
+
+                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("OgrenciBilgiSistemi.Models.DuyuruModel", b =>
@@ -1929,6 +2033,25 @@ namespace OgrenciBilgiSistemi.Migrations
                     b.Navigation("Kullanici");
 
                     b.Navigation("Ogrenci");
+                });
+
+            modelBuilder.Entity("OgrenciBilgiSistemi.Models.SinifYoklamaDersKaydiModel", b =>
+                {
+                    b.HasOne("OgrenciBilgiSistemi.Models.BirimModel", "Birim")
+                        .WithMany()
+                        .HasForeignKey("BirimId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciBilgiSistemi.Models.KullaniciModel", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Birim");
+
+                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("OgrenciBilgiSistemi.Models.SinifYoklamaModel", b =>

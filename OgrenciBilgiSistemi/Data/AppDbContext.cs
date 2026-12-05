@@ -28,6 +28,8 @@ namespace OgrenciBilgiSistemi.Data
         public DbSet<OgrenciYemekOdemeModel> OgrenciYemekOdemeler { get; set; }
         public DbSet<ZiyaretciModel> Ziyaretciler { get; set; }
         public DbSet<SinifYoklamaModel> SinifYoklamalar { get; set; }
+        public DbSet<SinifYoklamaDersKaydiModel> SinifYoklamaDersKayitlari { get; set; }
+        public DbSet<DersProgramiModel> DersProgramlari { get; set; }
 
         public DbSet<ServisProfilModel> ServisProfiller { get; set; }
         public DbSet<OgretmenProfilModel> OgretmenProfiller { get; set; }
@@ -337,6 +339,47 @@ namespace OgrenciBilgiSistemi.Data
 
             modelBuilder.Entity<SinifYoklamaModel>()
                 .HasQueryFilter(sy => !sy.Ogrenci.IsDeleted || IncludeDeleted);
+
+            // Ders bazında yoklamayı kimin aldığı (yazan: API TopluYoklamaKaydetAsync)
+            modelBuilder.Entity<SinifYoklamaDersKaydiModel>(e =>
+            {
+                e.HasIndex(x => new { x.BirimId, x.Tarih, x.DersNo }).IsUnique();
+                e.HasIndex(x => x.Tarih);
+
+                e.HasOne(x => x.Birim)
+                 .WithMany()
+                 .HasForeignKey(x => x.BirimId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(x => x.Kullanici)
+                 .WithMany()
+                 .HasForeignKey(x => x.KullaniciId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.ToTable(tb => tb.HasCheckConstraint("CK_SinifYoklamaDersKaydi_DersNo", "[DersNo] BETWEEN 1 AND 8"));
+            });
+
+            // Haftalık ders programı (yoklama almayan öğretmen takibi)
+            modelBuilder.Entity<DersProgramiModel>(e =>
+            {
+                e.HasIndex(x => new { x.BirimId, x.Gun, x.DersNo }).IsUnique();
+
+                e.HasOne(x => x.Birim)
+                 .WithMany()
+                 .HasForeignKey(x => x.BirimId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(x => x.Kullanici)
+                 .WithMany()
+                 .HasForeignKey(x => x.KullaniciId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.ToTable(tb =>
+                {
+                    tb.HasCheckConstraint("CK_DersProgrami_Gun", "[Gun] BETWEEN 1 AND 7");
+                    tb.HasCheckConstraint("CK_DersProgrami_DersNo", "[DersNo] BETWEEN 1 AND 8");
+                });
+            });
 
             // =========================
             // SERVIS YOKLAMA
@@ -729,7 +772,8 @@ namespace OgrenciBilgiSistemi.Data
                 new MenuOgeModel { Id = 32, Baslik = "Öğretmen Randevu Takvimi", Controller = "OgretmenRandevu", Action = "Index", AnaMenuId = 30, Sirala = 2 },
                 new MenuOgeModel { Id = 33, Baslik = "Duyurular", Controller = null, Action = null, AnaMenuId = null, Sirala = 13 },
                 new MenuOgeModel { Id = 34, Baslik = "Duyuru İşlemleri", Controller = "Duyurular", Action = "Index", AnaMenuId = 33, Sirala = 1 },
-                new MenuOgeModel { Id = 35, Baslik = "Servis Şoför Raporu", Controller = "ServisRapor", Action = "Index", AnaMenuId = 18, Sirala = 6 }
+                new MenuOgeModel { Id = 35, Baslik = "Servis Şoför Raporu", Controller = "ServisRapor", Action = "Index", AnaMenuId = 18, Sirala = 6 },
+                new MenuOgeModel { Id = 36, Baslik = "Ders Programı", Controller = "DersProgrami", Action = "Index", AnaMenuId = 2, Sirala = 3 }
             );
         }
     }
